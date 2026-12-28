@@ -4,7 +4,7 @@
  * updated with Shivam Kumar's real studio portrait and project screenshots.
  */
 
-window.PORTFOLIO_STORAGE_KEY = 'shivam_portfolio_cms_v2';
+window.PORTFOLIO_STORAGE_KEY = 'shivam_portfolio_cms_v3';
 
 window.DEFAULT_PORTFOLIO_DATA = {
   settings: {
@@ -12,7 +12,13 @@ window.DEFAULT_PORTFOLIO_DATA = {
     accent: 'copper', // 'copper' | 'sage' | 'cobalt' | 'crimson'
     cursorEffects: true,
     adminLockEnabled: true,
-    adminPin: '2026',
+    // Salted PBKDF2-SHA256 credential hashes (no plaintext username or password stored)
+    adminAuth: {
+      usernameHash: 'cca460cce5f0eddf690a48da6b207fce66dbb0535c4ad333a2115a7dbf1023b0',
+      salt: 'd496b96a2146515eb504fb7d697f1520',
+      iterations: 100000,
+      passwordHash: '9ea5ce018b9888ba0aa6db7fdf0d2b0fe4d5d2b4bad4671628dcc6f46c56b1b0'
+    },
     resumePdfUrl: './assets/Shivam_Kumar_Resume_2026.pdf',
     sectionVisibility: {
       projects: true,

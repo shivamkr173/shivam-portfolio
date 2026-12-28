@@ -2435,3 +2435,73 @@ html {
   position: relative;
   z-index: 1;
 }
+
+/* ==========================================================================
+   Private Admin Sign-In & Change Password Styles
+   ========================================================================== */
+.admin-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 320px;
+}
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  width: 100%;
+  padding-right: 40px;
+}
+
+.pw-toggle-btn {
+  position: absolute;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--t-fast);
+}
+
+.pw-toggle-btn:hover {
+  color: var(--ink);
+}
+
+.login-error-msg {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--danger);
+  min-height: 16px;
+  text-align: center;
+}
+
+.admin-change-pw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.pw-feedback {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  min-height: 15px;
+}
+
+.pw-feedback.error {
+  color: var(--danger);
+}
+
+.pw-feedback.success {
+  color: var(--ok);
+}

@@ -17,7 +17,7 @@ A responsive, editorial software engineering portfolio built with **HTML, Vanill
 
 - **Live Side Admin Panel (`admin.js`)**
   - Slide-out right-side drawer (docks beside the portfolio on wide screens, expandable to wide studio mode) — shortcut: `Ctrl + Shift + A`
-  - Client-side demo PIN gate (default PIN: `2026`, toggleable/changeable in **Settings**)
+  - Private Username + Password sign-in gate using salted **PBKDF2-SHA256** hashes (no plaintext credentials shown or stored in the UI; password can be changed anytime inside **Settings**)
   - **Overview**: Live metrics + complete **Link Directory** listing every resume and project URL
   - **Profile**: Live edit hero copy, summary, image (URL, preset, or local upload), contact details, socials, and metrics
   - **Projects / Experience / DSA & Edu / Skills**: Full Add, Edit, Reorder (↑/↓), and Delete with live instant sync

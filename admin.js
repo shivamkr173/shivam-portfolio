@@ -60,6 +60,87 @@
     }
   }
 
+  /* ---------- Salted PBKDF2-SHA256 Auth Helpers (Web Crypto API) ---------- */
+  function bytesToHex(bytes) {
+    return Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  function hexToBytes(hex) {
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  }
+
+  function timingSafeEqualHex(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
+      return false;
+    }
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) {
+      diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    }
+    return diff === 0;
+  }
+
+  async function sha256Hex(text) {
+    const enc = new TextEncoder().encode(text);
+    const buf = await window.crypto.subtle.digest('SHA-256', enc);
+    return bytesToHex(new Uint8Array(buf));
+  }
+
+  async function pbkdf2Hex(password, saltHex, iterations) {
+    const keyMaterial = await window.crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      'PBKDF2',
+      false,
+      ['deriveBits']
+    );
+    const bits = await window.crypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: hexToBytes(saltHex),
+        iterations: Number(iterations) || 100000,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      256
+    );
+    return bytesToHex(new Uint8Array(bits));
+  }
+
+  async function verifyAdminPassword(password, auth) {
+    if (!auth || !auth.salt || !auth.passwordHash) return false;
+    const derived = await pbkdf2Hex(password, auth.salt, auth.iterations || 100000);
+    return timingSafeEqualHex(derived, auth.passwordHash);
+  }
+
+  async function verifyAdminCredentials(username, password, auth) {
+    if (!auth || !auth.salt || !auth.usernameHash || !auth.passwordHash) return false;
+    const uHash = await sha256Hex(`${auth.salt}:${String(username || '').trim().toLowerCase()}`);
+    const pOk = await verifyAdminPassword(password, auth);
+    return timingSafeEqualHex(uHash, auth.usernameHash) && pOk;
+  }
+
+  async function createAdminAuthRecord(username, password) {
+    const saltBytes = new Uint8Array(16);
+    window.crypto.getRandomValues(saltBytes);
+    const salt = bytesToHex(saltBytes);
+    const iterations = 100000;
+    const usernameHash = await sha256Hex(`${salt}:${String(username || '').trim().toLowerCase()}`);
+    const passwordHash = await pbkdf2Hex(password, salt, iterations);
+    return { usernameHash, salt, iterations, passwordHash };
+  }
+
+  const EYE_ICON =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF_ICON =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
   function open() {
     isOpen = true;
     isUnlocked = checkUnlocked();
@@ -712,19 +793,40 @@
       </div>
 
       <div class="admin-block">
-        <h4 class="admin-block-title">Admin Panel Lock (Local Demo)</h4>
+        <h4 class="admin-block-title">Admin Security &amp; Password</h4>
         <div class="toggle-row">
-          <span>Require PIN to open Admin</span>
+          <span>Require sign-in to open Admin</span>
           <label class="switch">
             <input type="checkbox" id="toggleLockEnabled" ${s.adminLockEnabled ? 'checked' : ''} />
             <span class="slider"></span>
           </label>
         </div>
-        <div class="field">
-          <label>Admin PIN</label>
-          <input type="text" id="adminPinInput" value="${escapeHtml(s.adminPin || '2026')}" placeholder="2026" />
-        </div>
-        <p class="form-note">Client-side PIN gate stored in browser localStorage. Connect Firebase Auth when deploying live for real server-side admin protection.</p>
+
+        <form id="changePasswordForm" class="admin-change-pw-form" autocomplete="off">
+          <div class="field">
+            <label for="cpCurrentPw">Current Password</label>
+            <input type="password" id="cpCurrentPw" placeholder="Enter current password" required autocomplete="current-password" />
+          </div>
+          <div class="field">
+            <label for="cpNewUser">New Username <span style="opacity:0.6;">(optional)</span></label>
+            <input type="text" id="cpNewUser" placeholder="Leave blank to keep current" autocomplete="username" />
+          </div>
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="cpNewPw">New Password</label>
+              <input type="password" id="cpNewPw" placeholder="Min. 6 chars" minlength="6" required autocomplete="new-password" />
+            </div>
+            <div class="field">
+              <label for="cpConfirmPw">Confirm Password</label>
+              <input type="password" id="cpConfirmPw" placeholder="Re-enter password" minlength="6" required autocomplete="new-password" />
+            </div>
+          </div>
+          <div id="cpFeedback" class="pw-feedback" aria-live="polite"></div>
+          <div>
+            <button type="submit" class="btn btn-accent btn-sm" id="cpSubmitBtn">Update Credentials</button>
+          </div>
+        </form>
+        <p class="form-note">Credentials are stored as salted PBKDF2-SHA256 hashes (no plaintext password saved). Updating here saves to this browser; use <strong>Copy data.js</strong> and push to GitHub to sync globally.</p>
       </div>
 
       <div class="admin-block">
@@ -741,7 +843,7 @@
 
       <div class="danger-zone">
         <h4 class="admin-block-title" style="color:var(--danger);">Reset Defaults</h4>
-        <p class="form-note" style="color:var(--ink-secondary);">Restore all original content and links extracted from Shivam Kumar's 2026 resume PDF.</p>
+        <p class="form-note" style="color:var(--ink-secondary);">Restore original content and links from Shivam Kumar's 2026 resume PDF (your updated admin password is preserved).</p>
         <div>
           <button type="button" class="admin-mini-btn danger" id="resetDefaultsBtn">Reset Portfolio to Resume Defaults</button>
         </div>
@@ -749,22 +851,30 @@
     `;
   }
 
-  function renderLockScreen(state) {
+  function renderLockScreen() {
     return `
       <div class="admin-lock-screen">
         <div class="admin-lock-icon">${icons.lock}</div>
         <div>
           <h3 style="margin:0 0 6px;font-family:var(--font-display);font-size:1.3rem;">Admin Studio Locked</h3>
-          <p class="form-note">Enter your PIN to edit portfolio content, links, and inbox messages.</p>
+          <p class="form-note">Sign in with your administrator credentials to manage this portfolio.</p>
         </div>
-        <form class="admin-lock-form" id="adminUnlockForm">
-          <input type="password" id="unlockPinInput" placeholder="••••" inputmode="numeric" autofocus />
-          <button type="submit" class="btn btn-accent btn-sm">Unlock</button>
+        <form class="admin-login-form" id="adminUnlockForm" autocomplete="off">
+          <div class="field" style="text-align:left;">
+            <label for="unlockUserInput">Username</label>
+            <input type="text" id="unlockUserInput" placeholder="Enter username" autocomplete="username" required autofocus />
+          </div>
+          <div class="field" style="text-align:left;">
+            <label for="unlockPassInput">Password</label>
+            <div class="password-input-wrap">
+              <input type="password" id="unlockPassInput" placeholder="Enter password" autocomplete="current-password" required />
+              <button type="button" class="pw-toggle-btn" id="toggleLoginPwBtn" aria-label="Show password">${EYE_ICON}</button>
+            </div>
+          </div>
+          <div id="loginErrorMsg" class="login-error-msg" aria-live="polite"></div>
+          <button type="submit" class="btn btn-accent" id="loginSubmitBtn" style="width:100%;">Sign In</button>
         </form>
-        <div class="admin-lock-hint">
-          Default demo PIN: <strong style="color:var(--ink);">${escapeHtml(state.settings.adminPin || '2026')}</strong><br />
-          (Client-side gate stored locally in your browser)
-        </div>
+        <div class="admin-lock-hint">Protected administrator access</div>
       </div>
     `;
   }
@@ -780,7 +890,8 @@
   }
 
   async function copyDataJs() {
-    const content = `window.PORTFOLIO_STORAGE_KEY = 'shivam_portfolio_cms_v1';\n\nwindow.DEFAULT_PORTFOLIO_DATA = ${JSON.stringify(
+    const key = window.PORTFOLIO_STORAGE_KEY || 'shivam_portfolio_cms_v3';
+    const content = `window.PORTFOLIO_STORAGE_KEY = '${key}';\n\nwindow.DEFAULT_PORTFOLIO_DATA = ${JSON.stringify(
       Store.get(),
       null,
       2
@@ -809,17 +920,50 @@
     if (closeBtn) closeBtn.innerHTML = icons.close;
 
     if (!checkUnlocked()) {
-      root.innerHTML = renderLockScreen(state);
+      root.innerHTML = renderLockScreen();
       const form = document.getElementById('adminUnlockForm');
-      form.addEventListener('submit', (e) => {
+      const userEl = document.getElementById('unlockUserInput');
+      const passEl = document.getElementById('unlockPassInput');
+      const errEl = document.getElementById('loginErrorMsg');
+      const submitBtn = document.getElementById('loginSubmitBtn');
+      const eyeBtn = document.getElementById('toggleLoginPwBtn');
+
+      if (eyeBtn) {
+        eyeBtn.addEventListener('click', () => {
+          const isPw = passEl.type === 'password';
+          passEl.type = isPw ? 'text' : 'password';
+          eyeBtn.innerHTML = isPw ? EYE_OFF_ICON : EYE_ICON;
+          eyeBtn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+        });
+      }
+
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const val = document.getElementById('unlockPinInput').value.trim();
-        if (val === String(state.settings.adminPin || '2026')) {
-          setUnlocked(true);
-          renderAdmin();
-          showToast('Admin Studio unlocked');
-        } else {
-          showToast('Incorrect PIN — default is ' + (state.settings.adminPin || '2026'));
+        errEl.textContent = '';
+        const username = userEl.value.trim();
+        const password = passEl.value;
+        if (!username || !password) {
+          errEl.textContent = 'Please enter both username and password.';
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Verifying…';
+        try {
+          const ok = await verifyAdminCredentials(username, password, state.settings.adminAuth);
+          if (ok) {
+            setUnlocked(true);
+            renderAdmin();
+            showToast('Signed in to Admin Studio');
+          } else {
+            errEl.textContent = 'Invalid username or password.';
+            passEl.value = '';
+            passEl.focus();
+          }
+        } catch {
+          errEl.textContent = 'Verification unavailable in this browser context (use HTTPS).';
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Sign In';
         }
       });
       return;
@@ -1253,12 +1397,74 @@
       });
     }
 
-    const pinInput = document.getElementById('adminPinInput');
-    if (pinInput) {
-      pinInput.addEventListener('input', () => {
-        Store.update((d) => {
-          d.settings.adminPin = pinInput.value.trim() || '2026';
-        }, 'admin-input');
+    const changePwForm = document.getElementById('changePasswordForm');
+    if (changePwForm) {
+      changePwForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const curPw = document.getElementById('cpCurrentPw').value;
+        const newUser = document.getElementById('cpNewUser').value.trim();
+        const newPw = document.getElementById('cpNewPw').value;
+        const confirmPw = document.getElementById('cpConfirmPw').value;
+        const feedback = document.getElementById('cpFeedback');
+        const submitBtn = document.getElementById('cpSubmitBtn');
+
+        feedback.className = 'pw-feedback';
+        feedback.textContent = '';
+
+        if (newPw.length < 6) {
+          feedback.classList.add('error');
+          feedback.textContent = 'New password must be at least 6 characters.';
+          return;
+        }
+        if (newPw !== confirmPw) {
+          feedback.classList.add('error');
+          feedback.textContent = 'New password and confirmation do not match.';
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Updating…';
+        try {
+          const auth = Store.get().settings.adminAuth;
+          const validCur = await verifyAdminPassword(curPw, auth);
+          if (!validCur) {
+            feedback.classList.add('error');
+            feedback.textContent = 'Current password is incorrect.';
+            return;
+          }
+
+          let nextAuth;
+          if (newUser) {
+            nextAuth = await createAdminAuthRecord(newUser, newPw);
+          } else {
+            // Preserve existing username hash by keeping the same salt & re-hashing password with new salt only if username provided,
+            // otherwise derive new password hash with existing salt so current username continues to match without ever storing it.
+            const newPassHash = await pbkdf2Hex(newPw, auth.salt, auth.iterations || 100000);
+            nextAuth = {
+              usernameHash: auth.usernameHash,
+              salt: auth.salt,
+              iterations: auth.iterations || 100000,
+              passwordHash: newPassHash
+            };
+          }
+
+          Store.update((d) => {
+            d.settings.adminAuth = nextAuth;
+          }, 'admin');
+
+          changePwForm.reset();
+          feedback.classList.add('success');
+          feedback.textContent = newUser
+            ? 'Username & password updated!'
+            : 'Password updated successfully!';
+          showToast('Admin credentials updated');
+        } catch {
+          feedback.classList.add('error');
+          feedback.textContent = 'Could not update credentials in this browser context.';
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Update Credentials';
+        }
       });
     }
 

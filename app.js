@@ -119,6 +119,10 @@
       settings: {
         ...def.settings,
         ...(saved.settings || {}),
+        adminAuth: {
+          ...def.settings.adminAuth,
+          ...((saved.settings && saved.settings.adminAuth) || {})
+        },
         sectionVisibility: {
           ...def.settings.sectionVisibility,
           ...((saved.settings && saved.settings.sectionVisibility) || {})
@@ -155,19 +159,32 @@
   function loadState() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) return mergeDefaults(JSON.parse(raw));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.settings) delete parsed.settings.adminPin;
+        return mergeDefaults(parsed);
+      }
       const def = deepClone(window.DEFAULT_PORTFOLIO_DATA);
-      // Preserve any user-submitted inbox messages from v1 when upgrading to v2
-      const oldRaw = window.localStorage.getItem('shivam_portfolio_cms_v1');
-      if (oldRaw) {
+      // Migrate user content/inbox from v2 or v1 while upgrading security to hashed adminAuth
+      for (const oldKey of ['shivam_portfolio_cms_v2', 'shivam_portfolio_cms_v1']) {
+        const oldRaw = window.localStorage.getItem(oldKey);
+        if (!oldRaw) continue;
         try {
           const old = JSON.parse(oldRaw);
           if (Array.isArray(old?.messages) && old.messages.length) {
             def.messages = old.messages;
           }
+          if (oldKey === 'shivam_portfolio_cms_v2' && old?.settings) {
+            if (old.settings.theme) def.settings.theme = old.settings.theme;
+            if (old.settings.accent) def.settings.accent = old.settings.accent;
+            if (typeof old.settings.cursorEffects === 'boolean') {
+              def.settings.cursorEffects = old.settings.cursorEffects;
+            }
+          }
         } catch {
-          // ignore invalid v1 cache
+          // ignore invalid previous cache
         }
+        break;
       }
       return def;
     } catch {
@@ -201,12 +218,21 @@
       notify(source);
     },
     replace(nextData, source = 'import') {
+      const currentAuth = deepClone(state.settings.adminAuth);
       state = mergeDefaults(nextData);
+      if (!nextData?.settings?.adminAuth && currentAuth) {
+        state.settings.adminAuth = currentAuth;
+      }
+      if (state.settings) delete state.settings.adminPin;
       persist();
       notify(source);
     },
     reset() {
+      const preservedAuth = deepClone(state.settings.adminAuth);
       state = deepClone(window.DEFAULT_PORTFOLIO_DATA);
+      if (preservedAuth?.passwordHash) {
+        state.settings.adminAuth = preservedAuth;
+      }
       persist();
       notify('reset');
     },
