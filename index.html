@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="copper">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shivam Kumar — Software Engineer &amp; Full-Stack Developer</title>
+    <meta
+      name="description"
+      content="Portfolio of Shivam Kumar, final-year B.Tech CSE student from Ranchi building full-stack web applications with React.js, Node.js, Express, MongoDB, WebSocket, and WebRTC."
+    />
+    <meta property="og:title" content="Shivam Kumar — Software Engineer Portfolio" />
+    <meta
+      property="og:description"
+      content="Full-stack developer building reliable web applications. Explore ArcMarket, KRCC Chat, Secure Auth System, internships, certificates, and 142+ DSA solutions."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#0f0e0d" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f0e0d'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-family='Space Grotesk,Arial,sans-serif' font-weight='700' font-size='28' fill='%23d98245'%3ESK.%3C/text%3E%3C/svg%3E"
+    />
+
+    <!-- Fonts: Space Grotesk + Instrument Serif + Inter + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- Interactive Cursor FX Layer (pointer: fine only) -->
+    <div class="cursor-spotlight" id="cursorSpotlight" aria-hidden="true"></div>
+    <canvas class="cursor-canvas" id="cursorCanvas" aria-hidden="true"></canvas>
+    <div class="cursor-ring" id="cursorRing" aria-hidden="true">
+      <span class="cursor-ring-label" id="cursorRingLabel"></span>
+    </div>
+    <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
+
+    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+    <div class="ambient-glow" aria-hidden="true"></div>
+
+    <!-- Main Portfolio Shell (shifts gracefully when Side Admin Panel is docked on desktop) -->
+    <div class="site-shell" id="siteShell">
+      <header class="site-header" id="siteHeader">
+        <div class="container header-inner">
+          <a href="#top" class="brand" id="brandLink" aria-label="Shivam Kumar Home">
+            <span id="brandMonogram">SK.</span>
+            <span class="brand-sub" id="brandSub">Shivam Kumar</span>
+          </a>
+
+          <nav class="nav-links" id="primaryNav" aria-label="Primary navigation">
+            <a href="#projects" class="nav-link" data-section="projects">Work</a>
+            <a href="#experience" class="nav-link" data-section="experience">Experience</a>
+            <a href="#education" class="nav-link" data-section="education">Education</a>
+            <a href="#dsa" class="nav-link" data-section="dsa">DSA</a>
+            <a href="#skills" class="nav-link" data-section="skills">Skills</a>
+            <a href="#contact" class="nav-link" data-section="contact">Contact</a>
+          </nav>
+
+          <div class="header-actions">
+            <button
+              type="button"
+              class="btn-icon"
+              id="themeToggleBtn"
+              aria-label="Toggle color theme"
+              title="Toggle Dark / Light Theme"
+            ></button>
+
+            <button
+              type="button"
+              class="admin-trigger"
+              id="adminToggleBtn"
+              aria-expanded="false"
+              aria-controls="adminDrawer"
+              title="Open Side Admin Panel (Ctrl+Shift+A)"
+            >
+              <span id="adminTriggerIcon" aria-hidden="true"></span>
+              <span>Admin</span>
+              <span class="admin-badge" id="adminUnreadBadge" hidden>0</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn-icon mobile-menu-btn"
+              id="mobileMenuBtn"
+              aria-label="Open menu"
+              aria-expanded="false"
+              aria-controls="mobileNav"
+            ></button>
+          </div>
+        </div>
+      </header>
+
+      <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation">
+        <a href="#projects" data-section="projects">Work</a>
+        <a href="#experience" data-section="experience">Experience</a>
+        <a href="#education" data-section="education">Education</a>
+        <a href="#dsa" data-section="dsa">DSA &amp; Code360</a>
+        <a href="#skills" data-section="skills">Technical Skills</a>
+        <a href="#contact" data-section="contact">Contact</a>
+      </nav>
+
+      <main id="top">
+        <!-- Hero -->
+        <section class="hero" id="heroSection" aria-label="Introduction">
+          <div class="container" id="heroContainer"></div>
+        </section>
+
+        <!-- Selected Projects -->
+        <section class="section" id="projects" aria-labelledby="projectsHeading">
+          <div class="container" id="projectsContainer"></div>
+        </section>
+
+        <!-- Experience & Training -->
+        <section class="section" id="experience" aria-labelledby="experienceHeading">
+          <div class="container" id="experienceContainer"></div>
+        </section>
+
+        <!-- Education -->
+        <section class="section" id="education" aria-labelledby="educationHeading">
+          <div class="container" id="educationContainer"></div>
+        </section>
+
+        <!-- Competitive Programming / DSA -->
+        <section class="section" id="dsa" aria-labelledby="dsaHeading">
+          <div class="container" id="dsaContainer"></div>
+        </section>
+
+        <!-- Technical Skills -->
+        <section class="section" id="skills" aria-labelledby="skillsHeading">
+          <div class="container" id="skillsContainer"></div>
+        </section>
+
+        <!-- Contact -->
+        <section class="section" id="contact" aria-labelledby="contactHeading">
+          <div class="container" id="contactContainer"></div>
+        </section>
+      </main>
+
+      <footer class="site-footer" id="siteFooter">
+        <div class="container" id="footerContainer"></div>
+      </footer>
+    </div>
+
+    <!-- Project Detail Modal -->
+    <div
+      class="modal-backdrop"
+      id="projectModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="projectModalTitle"
+    >
+      <div class="modal-card" id="projectModalCard"></div>
+    </div>
+
+    <!-- Side Admin Panel Overlay (mobile + fullscreen mode) -->
+    <div class="admin-overlay" id="adminOverlay" aria-hidden="true"></div>
+
+    <!-- Docked Side Admin Panel Drawer -->
+    <aside
+      class="admin-drawer"
+      id="adminDrawer"
+      aria-label="Portfolio Admin Panel"
+      aria-hidden="true"
+    >
+      <div class="admin-header">
+        <div class="admin-title-block">
+          <div class="admin-title">
+            <span id="adminHeaderIcon" aria-hidden="true"></span>
+            <span>Admin Studio</span>
+          </div>
+          <div class="admin-status" id="adminStatusText">Live Sync · Local CMS</div>
+        </div>
+        <div class="admin-header-actions">
+          <button
+            type="button"
+            class="btn-icon"
+            id="adminExpandBtn"
+            title="Expand / Dock panel"
+            aria-label="Toggle panel width"
+          ></button>
+          <button
+            type="button"
+            class="btn-icon"
+            id="adminLockBtn"
+            title="Lock admin panel"
+            aria-label="Lock admin panel"
+          ></button>
+          <button
+            type="button"
+            class="btn-icon"
+            id="adminCloseBtn"
+            title="Close admin panel (Esc)"
+            aria-label="Close admin panel"
+          ></button>
+        </div>
+      </div>
+
+      <div id="adminPanelContent" style="display:flex;flex-direction:column;flex:1;min-height:0;"></div>
+    </aside>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="./data.js"></script>
+    <script src="./app.js"></script>
+    <script src="./admin.js"></script>
+    <script src="./cursor.js"></script>
+  </body>
+</html>
