@@ -119,10 +119,6 @@
       settings: {
         ...def.settings,
         ...(saved.settings || {}),
-        adminAuth: {
-          ...def.settings.adminAuth,
-          ...((saved.settings && saved.settings.adminAuth) || {})
-        },
         sectionVisibility: {
           ...def.settings.sectionVisibility,
           ...((saved.settings && saved.settings.sectionVisibility) || {})
@@ -145,7 +141,7 @@
         ...(saved.competitiveProgramming || {})
       },
       skills: Array.isArray(saved.skills) ? saved.skills : def.skills,
-      messages: Array.isArray(saved.messages) ? saved.messages : def.messages
+      messages: Array.isArray(saved.messages) ? saved.messages : []
     };
   }
 
@@ -158,43 +154,37 @@
 
   function loadState() {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.settings) delete parsed.settings.adminPin;
-        return mergeDefaults(parsed);
-      }
       const def = deepClone(window.DEFAULT_PORTFOLIO_DATA);
-      // Migrate user content/inbox from v2 or v1 while upgrading security to hashed adminAuth
-      for (const oldKey of ['shivam_portfolio_cms_v2', 'shivam_portfolio_cms_v1']) {
-        const oldRaw = window.localStorage.getItem(oldKey);
-        if (!oldRaw) continue;
-        try {
-          const old = JSON.parse(oldRaw);
-          if (Array.isArray(old?.messages) && old.messages.length) {
-            def.messages = old.messages;
-          }
-          if (oldKey === 'shivam_portfolio_cms_v2' && old?.settings) {
-            if (old.settings.theme) def.settings.theme = old.settings.theme;
-            if (old.settings.accent) def.settings.accent = old.settings.accent;
-            if (typeof old.settings.cursorEffects === 'boolean') {
-              def.settings.cursorEffects = old.settings.cursorEffects;
-            }
-          }
-        } catch {
-          // ignore invalid previous cache
+      def.messages = [];
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const base = raw ? mergeDefaults(JSON.parse(raw)) : def;
+      try {
+        const visitorTheme = window.localStorage.getItem('shivam_visitor_theme');
+        if (visitorTheme === 'light' || visitorTheme === 'dark') {
+          base.settings.theme = visitorTheme;
         }
-        break;
+      } catch {
+        // ignore storage restrictions
       }
-      return def;
+      if (base.settings) {
+        delete base.settings.adminPin;
+        delete base.settings.adminAuth;
+        delete base.settings.adminLockEnabled;
+      }
+      return base;
     } catch {
-      return deepClone(window.DEFAULT_PORTFOLIO_DATA);
+      const fallback = deepClone(window.DEFAULT_PORTFOLIO_DATA);
+      fallback.messages = [];
+      return fallback;
     }
   }
 
   function persist() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const copy = deepClone(state);
+      // Do not cache private inbox messages in localStorage
+      copy.messages = [];
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
       return true;
     } catch {
       showToast('Storage quota reached — try smaller images');
@@ -208,6 +198,15 @@
     listeners.forEach((fn) => fn(state, source));
   }
 
+  function maybeSyncCloud(source) {
+    if (
+      window.FirebasePortfolio &&
+      ['admin', 'admin-input', 'import', 'reset'].includes(source)
+    ) {
+      window.FirebasePortfolio.scheduleSave();
+    }
+  }
+
   const Store = {
     get() {
       return state;
@@ -216,25 +215,44 @@
       mutator(state);
       persist();
       notify(source);
+      maybeSyncCloud(source);
     },
     replace(nextData, source = 'import') {
-      const currentAuth = deepClone(state.settings.adminAuth);
+      const preservedMessages = state.messages;
       state = mergeDefaults(nextData);
-      if (!nextData?.settings?.adminAuth && currentAuth) {
-        state.settings.adminAuth = currentAuth;
+      state.messages = preservedMessages;
+      if (state.settings) {
+        delete state.settings.adminPin;
+        delete state.settings.adminAuth;
+        delete state.settings.adminLockEnabled;
       }
-      if (state.settings) delete state.settings.adminPin;
       persist();
       notify(source);
+      maybeSyncCloud(source);
     },
     reset() {
-      const preservedAuth = deepClone(state.settings.adminAuth);
+      const preservedMessages = state.messages;
       state = deepClone(window.DEFAULT_PORTFOLIO_DATA);
-      if (preservedAuth?.passwordHash) {
-        state.settings.adminAuth = preservedAuth;
-      }
+      state.messages = preservedMessages;
       persist();
       notify('reset');
+      maybeSyncCloud('reset');
+    },
+    applyCloudPortfolio(cloudDoc, localThemeOverride) {
+      if (!cloudDoc || typeof cloudDoc !== 'object') return;
+      const preservedMessages = state.messages;
+      const next = mergeDefaults(cloudDoc);
+      next.messages = preservedMessages;
+      if (localThemeOverride === 'dark' || localThemeOverride === 'light') {
+        next.settings.theme = localThemeOverride;
+      }
+      state = next;
+      persist();
+      notify('cloud');
+    },
+    setCloudMessages(msgs) {
+      state.messages = Array.isArray(msgs) ? msgs : [];
+      notify('cloud-messages');
     },
     subscribe(fn) {
       listeners.add(fn);
@@ -1033,28 +1051,28 @@
         <form class="contact-form" id="contactForm" novalidate>
           <div style="margin-bottom:4px;">
             <div class="edu-coursework-label" style="margin-bottom:4px;">Send a Message</div>
-            <p class="form-note">Messages are saved directly to your Side Admin Panel Inbox.</p>
+            <p class="form-note">Delivered straight to Shivam’s private cloud-synced Inbox.</p>
           </div>
           <div class="form-row">
             <div class="field">
               <label for="cfName">Your Name</label>
-              <input id="cfName" name="name" type="text" placeholder="Aarav Sharma" required />
+              <input id="cfName" name="name" type="text" maxlength="120" placeholder="Aarav Sharma" required />
             </div>
             <div class="field">
               <label for="cfEmail">Email Address</label>
-              <input id="cfEmail" name="email" type="email" placeholder="aarav@company.com" required />
+              <input id="cfEmail" name="email" type="email" maxlength="254" placeholder="aarav@company.com" required />
             </div>
           </div>
           <div class="field">
             <label for="cfSubject">Subject</label>
-            <input id="cfSubject" name="subject" type="text" placeholder="Software Developer Opportunity" required />
+            <input id="cfSubject" name="subject" type="text" maxlength="200" placeholder="Software Developer Opportunity" required />
           </div>
           <div class="field">
             <label for="cfBody">Message</label>
-            <textarea id="cfBody" name="body" placeholder="Tell me about the role or project..." required></textarea>
+            <textarea id="cfBody" name="body" maxlength="5000" placeholder="Tell me about the role or project..." required></textarea>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="btn btn-primary" id="cfSubmitBtn">
               ${ICONS.send}
               <span>Send Message</span>
             </button>
@@ -1067,29 +1085,40 @@
     `;
 
     const form = document.getElementById('contactForm');
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = form.name.value.trim();
       const email = form.email.value.trim();
       const subject = form.subject.value.trim();
       const body = form.body.value.trim();
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
       if (!name || !email || !subject || !body) {
         showToast('Please fill in all fields');
         return;
       }
-      Store.update((draft) => {
-        draft.messages.unshift({
-          id: `msg-${Date.now()}`,
-          name,
-          email,
-          subject,
-          body,
-          createdAt: new Date().toISOString(),
-          read: false
-        });
-      }, 'contact');
-      form.reset();
-      showToast('Message saved to Admin Inbox');
+      if (!emailRegex.test(email)) {
+        showToast('Please enter a valid email address');
+        return;
+      }
+      const btn = document.getElementById('cfSubmitBtn');
+      const prevHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      try {
+        if (window.FirebasePortfolio && window.FirebasePortfolio.submitContactMessage) {
+          await window.FirebasePortfolio.submitContactMessage({ name, email, subject, body });
+          form.reset();
+          showToast('Message delivered to cloud Inbox!');
+        } else {
+          showToast('Cloud database is still connecting — please retry in a moment.');
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        showToast(msg.includes('{') ? 'Could not send message right now. Please email directly.' : msg || 'Send failed');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
     });
   }
 
@@ -1153,12 +1182,18 @@
 
   /* ---------- Global Interactions ---------- */
   function initInteractions() {
-    // Theme toggle
+    // Public visitor theme toggle (localStorage only — never writes Firestore)
     document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const nextTheme = state.settings.theme === 'dark' ? 'light' : 'dark';
+      try {
+        window.localStorage.setItem('shivam_visitor_theme', nextTheme);
+      } catch {
+        // ignore
+      }
       Store.update((draft) => {
-        draft.settings.theme = draft.settings.theme === 'dark' ? 'light' : 'dark';
+        draft.settings.theme = nextTheme;
       }, 'theme');
-      showToast(`Switched to ${state.settings.theme} theme`);
+      showToast(`Switched to ${nextTheme} theme`);
     });
 
     // Mobile menu

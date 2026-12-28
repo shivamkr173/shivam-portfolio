@@ -12,12 +12,10 @@
   const Store = window.PortfolioStore;
   const { escapeHtml, safeUrl, formatDate, showToast, icons } = Store;
 
-  const SESSION_UNLOCK_KEY = 'shivam_admin_unlocked_v1';
-
   let isOpen = false;
   let isExpanded = false;
   let activeTab = 'overview';
-  let isUnlocked = false;
+  let lastAuthError = null;
 
   const TABS = [
     { id: 'overview', label: 'Overview' },
@@ -40,110 +38,46 @@
     { label: 'Session Guard', value: './assets/project_session_guard.jpg' }
   ];
 
-  function checkUnlocked() {
-    const state = Store.get();
-    if (!state.settings.adminLockEnabled) return true;
-    try {
-      return window.sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1';
-    } catch {
-      return isUnlocked;
+  const GOOGLE_ICON =
+    '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>';
+
+  function getAuthState() {
+    if (window.FirebasePortfolio && window.FirebasePortfolio.getState) {
+      return window.FirebasePortfolio.getState();
+    }
+    return {
+      user: null,
+      isAdmin: false,
+      authResolved: false,
+      syncStatus: 'initializing',
+      lastSyncError: '',
+      ownerEmail: 'sk9934155716@gmail.com',
+      isEmbedded: false,
+      standaloneUrl: window.location.href
+    };
+  }
+
+  function updateStatusPill() {
+    const statusEl = document.getElementById('adminStatusText');
+    if (!statusEl) return;
+    const fb = getAuthState();
+    statusEl.className = 'admin-status';
+    if (!fb.isAdmin) {
+      statusEl.textContent = fb.user ? 'Unauthorized account' : 'Locked · Google Sign-In';
+      statusEl.classList.add('is-locked');
+    } else if (fb.syncStatus === 'saving') {
+      statusEl.textContent = 'Saving to Firestore…';
+      statusEl.classList.add('is-saving');
+    } else if (fb.syncStatus === 'error') {
+      statusEl.textContent = 'Sync error · Check console';
+      statusEl.classList.add('is-error');
+    } else {
+      statusEl.textContent = 'Cloud Synced · Firestore';
     }
   }
-
-  function setUnlocked(val) {
-    isUnlocked = val;
-    try {
-      if (val) window.sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
-      else window.sessionStorage.removeItem(SESSION_UNLOCK_KEY);
-    } catch {
-      // ignore storage restrictions
-    }
-  }
-
-  /* ---------- Salted PBKDF2-SHA256 Auth Helpers (Web Crypto API) ---------- */
-  function bytesToHex(bytes) {
-    return Array.from(bytes)
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-
-  function hexToBytes(hex) {
-    const out = new Uint8Array(hex.length / 2);
-    for (let i = 0; i < out.length; i++) {
-      out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    }
-    return out;
-  }
-
-  function timingSafeEqualHex(a, b) {
-    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
-      return false;
-    }
-    let diff = 0;
-    for (let i = 0; i < a.length; i++) {
-      diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-    }
-    return diff === 0;
-  }
-
-  async function sha256Hex(text) {
-    const enc = new TextEncoder().encode(text);
-    const buf = await window.crypto.subtle.digest('SHA-256', enc);
-    return bytesToHex(new Uint8Array(buf));
-  }
-
-  async function pbkdf2Hex(password, saltHex, iterations) {
-    const keyMaterial = await window.crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(password),
-      'PBKDF2',
-      false,
-      ['deriveBits']
-    );
-    const bits = await window.crypto.subtle.deriveBits(
-      {
-        name: 'PBKDF2',
-        salt: hexToBytes(saltHex),
-        iterations: Number(iterations) || 100000,
-        hash: 'SHA-256'
-      },
-      keyMaterial,
-      256
-    );
-    return bytesToHex(new Uint8Array(bits));
-  }
-
-  async function verifyAdminPassword(password, auth) {
-    if (!auth || !auth.salt || !auth.passwordHash) return false;
-    const derived = await pbkdf2Hex(password, auth.salt, auth.iterations || 100000);
-    return timingSafeEqualHex(derived, auth.passwordHash);
-  }
-
-  async function verifyAdminCredentials(username, password, auth) {
-    if (!auth || !auth.salt || !auth.usernameHash || !auth.passwordHash) return false;
-    const uHash = await sha256Hex(`${auth.salt}:${String(username || '').trim().toLowerCase()}`);
-    const pOk = await verifyAdminPassword(password, auth);
-    return timingSafeEqualHex(uHash, auth.usernameHash) && pOk;
-  }
-
-  async function createAdminAuthRecord(username, password) {
-    const saltBytes = new Uint8Array(16);
-    window.crypto.getRandomValues(saltBytes);
-    const salt = bytesToHex(saltBytes);
-    const iterations = 100000;
-    const usernameHash = await sha256Hex(`${salt}:${String(username || '').trim().toLowerCase()}`);
-    const passwordHash = await pbkdf2Hex(password, salt, iterations);
-    return { usernameHash, salt, iterations, passwordHash };
-  }
-
-  const EYE_ICON =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-  const EYE_OFF_ICON =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
   function open() {
     isOpen = true;
-    isUnlocked = checkUnlocked();
     const drawer = document.getElementById('adminDrawer');
     const overlay = document.getElementById('adminOverlay');
     const trigger = document.getElementById('adminToggleBtn');
@@ -793,40 +727,20 @@
       </div>
 
       <div class="admin-block">
-        <h4 class="admin-block-title">Admin Security &amp; Password</h4>
-        <div class="toggle-row">
-          <span>Require sign-in to open Admin</span>
-          <label class="switch">
-            <input type="checkbox" id="toggleLockEnabled" ${s.adminLockEnabled ? 'checked' : ''} />
-            <span class="slider"></span>
-          </label>
+        <h4 class="admin-block-title">Cloud Admin Account</h4>
+        <div class="cloud-account-card">
+          <div class="cloud-account-meta">
+            <span class="cloud-account-email">${escapeHtml(getAuthState().user?.email || '')}</span>
+            <span class="cloud-account-role">Verified Owner · Firebase Auth</span>
+          </div>
+          <button type="button" class="admin-mini-btn danger" id="adminSignOutBtn">Sign Out</button>
         </div>
-
-        <form id="changePasswordForm" class="admin-change-pw-form" autocomplete="off">
-          <div class="field">
-            <label for="cpCurrentPw">Current Password</label>
-            <input type="password" id="cpCurrentPw" placeholder="Enter current password" required autocomplete="current-password" />
-          </div>
-          <div class="field">
-            <label for="cpNewUser">New Username <span style="opacity:0.6;">(optional)</span></label>
-            <input type="text" id="cpNewUser" placeholder="Leave blank to keep current" autocomplete="username" />
-          </div>
-          <div class="field-grid-2">
-            <div class="field">
-              <label for="cpNewPw">New Password</label>
-              <input type="password" id="cpNewPw" placeholder="Min. 6 chars" minlength="6" required autocomplete="new-password" />
-            </div>
-            <div class="field">
-              <label for="cpConfirmPw">Confirm Password</label>
-              <input type="password" id="cpConfirmPw" placeholder="Re-enter password" minlength="6" required autocomplete="new-password" />
-            </div>
-          </div>
-          <div id="cpFeedback" class="pw-feedback" aria-live="polite"></div>
-          <div>
-            <button type="submit" class="btn btn-accent btn-sm" id="cpSubmitBtn">Update Credentials</button>
-          </div>
-        </form>
-        <p class="form-note">Credentials are stored as salted PBKDF2-SHA256 hashes (no plaintext password saved). Updating here saves to this browser; use <strong>Copy data.js</strong> and push to GitHub to sync globally.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button type="button" class="btn btn-accent btn-sm" id="syncNowBtn">Save to Cloud Now</button>
+          <span class="form-note" id="cloudSyncHint">
+            ${getAuthState().lastSyncError ? escapeHtml(getAuthState().lastSyncError) : 'All edits auto-sync to Firestore.'}
+          </span>
+        </div>
       </div>
 
       <div class="admin-block">
@@ -843,7 +757,7 @@
 
       <div class="danger-zone">
         <h4 class="admin-block-title" style="color:var(--danger);">Reset Defaults</h4>
-        <p class="form-note" style="color:var(--ink-secondary);">Restore original content and links from Shivam Kumar's 2026 resume PDF (your updated admin password is preserved).</p>
+        <p class="form-note" style="color:var(--ink-secondary);">Restore original content and links from Shivam Kumar's 2026 resume PDF (syncs to Firestore).</p>
         <div>
           <button type="button" class="admin-mini-btn danger" id="resetDefaultsBtn">Reset Portfolio to Resume Defaults</button>
         </div>
@@ -852,29 +766,52 @@
   }
 
   function renderLockScreen() {
+    const fb = getAuthState();
+    const popupFallback =
+      fb.isEmbedded ||
+      (lastAuthError &&
+        ['auth/popup-blocked', 'auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/unauthorized-domain'].includes(
+          lastAuthError.code
+        ));
+
+    if (fb.user && !fb.isAdmin) {
+      return `
+        <div class="admin-lock-screen">
+          <div class="admin-lock-icon" style="color:var(--danger);">${icons.lock}</div>
+          <div>
+            <h3 style="margin:0 0 6px;font-family:var(--font-display);font-size:1.3rem;">Access Restricted</h3>
+            <p class="form-note">
+              Signed in as <strong style="color:var(--ink);">${escapeHtml(fb.user.email || 'Unknown')}</strong>.<br />
+              Only the verified portfolio owner account can edit this site or read Inbox messages.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="wrongAccountSignOutBtn">Sign Out &amp; Switch Account</button>
+        </div>
+      `;
+    }
+
     return `
       <div class="admin-lock-screen">
         <div class="admin-lock-icon">${icons.lock}</div>
         <div>
-          <h3 style="margin:0 0 6px;font-family:var(--font-display);font-size:1.3rem;">Admin Studio Locked</h3>
-          <p class="form-note">Sign in with your administrator credentials to manage this portfolio.</p>
+          <h3 style="margin:0 0 6px;font-family:var(--font-display);font-size:1.3rem;">Admin Studio</h3>
+          <p class="form-note">Sign in with your verified Google owner account to edit content across all devices and view your live Inbox.</p>
         </div>
-        <form class="admin-login-form" id="adminUnlockForm" autocomplete="off">
-          <div class="field" style="text-align:left;">
-            <label for="unlockUserInput">Username</label>
-            <input type="text" id="unlockUserInput" placeholder="Enter username" autocomplete="username" required autofocus />
-          </div>
-          <div class="field" style="text-align:left;">
-            <label for="unlockPassInput">Password</label>
-            <div class="password-input-wrap">
-              <input type="password" id="unlockPassInput" placeholder="Enter password" autocomplete="current-password" required />
-              <button type="button" class="pw-toggle-btn" id="toggleLoginPwBtn" aria-label="Show password">${EYE_ICON}</button>
-            </div>
-          </div>
-          <div id="loginErrorMsg" class="login-error-msg" aria-live="polite"></div>
-          <button type="submit" class="btn btn-accent" id="loginSubmitBtn" style="width:100%;">Sign In</button>
-        </form>
-        <div class="admin-lock-hint">Protected administrator access</div>
+        <button type="button" class="google-signin-btn" id="googleSignInBtn">
+          ${GOOGLE_ICON}
+          <span>Sign in with Google</span>
+        </button>
+        ${
+          lastAuthError && lastAuthError.message
+            ? `<div class="login-error-msg" style="max-width:300px;">${escapeHtml(lastAuthError.message)}</div>`
+            : ''
+        }
+        ${
+          popupFallback
+            ? `<a href="${escapeHtml(fb.standaloneUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open in Browser to Sign In ↗</a>`
+            : ''
+        }
+        <div class="admin-lock-hint">Protected by Firebase Auth &amp; Firestore Security Rules</div>
       </div>
     `;
   }
@@ -890,9 +827,11 @@
   }
 
   async function copyDataJs() {
-    const key = window.PORTFOLIO_STORAGE_KEY || 'shivam_portfolio_cms_v3';
+    const key = window.PORTFOLIO_STORAGE_KEY || 'shivam_portfolio_cms_v4';
+    const data = Store.deepClone(Store.get());
+    data.messages = [];
     const content = `window.PORTFOLIO_STORAGE_KEY = '${key}';\n\nwindow.DEFAULT_PORTFOLIO_DATA = ${JSON.stringify(
-      Store.get(),
+      data,
       null,
       2
     )};\n`;
@@ -909,6 +848,7 @@
     const root = document.getElementById('adminPanelContent');
     if (!root) return;
     const state = Store.get();
+    const fb = getAuthState();
 
     const headerIcon = document.getElementById('adminHeaderIcon');
     const expandBtn = document.getElementById('adminExpandBtn');
@@ -916,56 +856,46 @@
     const closeBtn = document.getElementById('adminCloseBtn');
     if (headerIcon) headerIcon.innerHTML = icons.sliders;
     if (expandBtn) expandBtn.innerHTML = icons.expand;
-    if (lockBtn) lockBtn.innerHTML = icons.lock;
+    if (lockBtn) {
+      lockBtn.innerHTML = icons.lock;
+      lockBtn.title = fb.isAdmin ? 'Sign out & lock Admin' : 'Locked';
+    }
     if (closeBtn) closeBtn.innerHTML = icons.close;
+    updateStatusPill();
 
-    if (!checkUnlocked()) {
+    if (!fb.isAdmin) {
       root.innerHTML = renderLockScreen();
-      const form = document.getElementById('adminUnlockForm');
-      const userEl = document.getElementById('unlockUserInput');
-      const passEl = document.getElementById('unlockPassInput');
-      const errEl = document.getElementById('loginErrorMsg');
-      const submitBtn = document.getElementById('loginSubmitBtn');
-      const eyeBtn = document.getElementById('toggleLoginPwBtn');
-
-      if (eyeBtn) {
-        eyeBtn.addEventListener('click', () => {
-          const isPw = passEl.type === 'password';
-          passEl.type = isPw ? 'text' : 'password';
-          eyeBtn.innerHTML = isPw ? EYE_OFF_ICON : EYE_ICON;
-          eyeBtn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+      const signInBtn = document.getElementById('googleSignInBtn');
+      if (signInBtn) {
+        signInBtn.addEventListener('click', async () => {
+          lastAuthError = null;
+          signInBtn.disabled = true;
+          const res = await window.FirebasePortfolio.signInAdmin();
+          if (res && res.redirected) return;
+          if (!res || !res.ok) {
+            lastAuthError = {
+              code: res?.code || 'unknown',
+              message:
+                res?.code === 'auth/popup-closed-by-user'
+                  ? 'Sign-in popup closed. Try again or open in a new tab.'
+                  : res?.code === 'auth/unauthorized-domain'
+                  ? 'Domain not yet authorized (wait ~60s and reload).'
+                  : res?.message || 'Sign-in failed.'
+            };
+          } else {
+            showToast('Signed in with Google');
+          }
+          renderAdmin();
         });
       }
-
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        errEl.textContent = '';
-        const username = userEl.value.trim();
-        const password = passEl.value;
-        if (!username || !password) {
-          errEl.textContent = 'Please enter both username and password.';
-          return;
-        }
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Verifying…';
-        try {
-          const ok = await verifyAdminCredentials(username, password, state.settings.adminAuth);
-          if (ok) {
-            setUnlocked(true);
-            renderAdmin();
-            showToast('Signed in to Admin Studio');
-          } else {
-            errEl.textContent = 'Invalid username or password.';
-            passEl.value = '';
-            passEl.focus();
-          }
-        } catch {
-          errEl.textContent = 'Verification unavailable in this browser context (use HTTPS).';
-        } finally {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Sign In';
-        }
-      });
+      const wrongSignOut = document.getElementById('wrongAccountSignOutBtn');
+      if (wrongSignOut) {
+        wrongSignOut.addEventListener('click', async () => {
+          lastAuthError = null;
+          await window.FirebasePortfolio.signOutAdmin();
+          renderAdmin();
+        });
+      }
       return;
     }
 
@@ -1314,36 +1244,32 @@
       });
     });
 
-    // Inbox actions
+    // Inbox actions (synced live via Firestore)
     document.querySelectorAll('[data-msg-toggle]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-msg-toggle');
-        Store.update((d) => {
-          const msg = d.messages.find((m) => m.id === id);
-          if (msg) msg.read = !msg.read;
-        }, 'admin');
-        renderAdmin();
+        const msg = Store.get().messages.find((m) => m.id === id);
+        if (!msg || !window.FirebasePortfolio) return;
+        const ok = await window.FirebasePortfolio.toggleMessageRead(id, !msg.read);
+        if (!ok) showToast('Could not update message status');
       });
     });
 
     document.querySelectorAll('[data-msg-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-msg-del');
-        Store.update((d) => {
-          d.messages = d.messages.filter((m) => m.id !== id);
-        }, 'admin');
-        renderAdmin();
-        showToast('Message deleted');
+        if (!window.FirebasePortfolio) return;
+        const ok = await window.FirebasePortfolio.deleteMessage(id);
+        showToast(ok ? 'Message deleted' : 'Could not delete message');
       });
     });
 
     const clearReadBtn = document.getElementById('clearReadMsgsBtn');
     if (clearReadBtn) {
-      clearReadBtn.addEventListener('click', () => {
-        Store.update((d) => {
-          d.messages = d.messages.filter((m) => !m.read);
-        }, 'admin');
-        renderAdmin();
+      clearReadBtn.addEventListener('click', async () => {
+        if (!window.FirebasePortfolio) return;
+        const readMsgs = Store.get().messages.filter((m) => m.read);
+        await Promise.all(readMsgs.map((m) => window.FirebasePortfolio.deleteMessage(m.id)));
         showToast('Cleared read messages');
       });
     }
@@ -1388,83 +1314,23 @@
       });
     }
 
-    const lockToggle = document.getElementById('toggleLockEnabled');
-    if (lockToggle) {
-      lockToggle.addEventListener('change', () => {
-        Store.update((d) => {
-          d.settings.adminLockEnabled = lockToggle.checked;
-        }, 'admin');
+    const syncNowBtn = document.getElementById('syncNowBtn');
+    if (syncNowBtn) {
+      syncNowBtn.addEventListener('click', async () => {
+        if (!window.FirebasePortfolio) return;
+        syncNowBtn.disabled = true;
+        const ok = await window.FirebasePortfolio.savePortfolioNow();
+        syncNowBtn.disabled = false;
+        showToast(ok ? 'Saved to Firestore!' : 'Save failed — check console');
       });
     }
 
-    const changePwForm = document.getElementById('changePasswordForm');
-    if (changePwForm) {
-      changePwForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const curPw = document.getElementById('cpCurrentPw').value;
-        const newUser = document.getElementById('cpNewUser').value.trim();
-        const newPw = document.getElementById('cpNewPw').value;
-        const confirmPw = document.getElementById('cpConfirmPw').value;
-        const feedback = document.getElementById('cpFeedback');
-        const submitBtn = document.getElementById('cpSubmitBtn');
-
-        feedback.className = 'pw-feedback';
-        feedback.textContent = '';
-
-        if (newPw.length < 6) {
-          feedback.classList.add('error');
-          feedback.textContent = 'New password must be at least 6 characters.';
-          return;
-        }
-        if (newPw !== confirmPw) {
-          feedback.classList.add('error');
-          feedback.textContent = 'New password and confirmation do not match.';
-          return;
-        }
-
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Updating…';
-        try {
-          const auth = Store.get().settings.adminAuth;
-          const validCur = await verifyAdminPassword(curPw, auth);
-          if (!validCur) {
-            feedback.classList.add('error');
-            feedback.textContent = 'Current password is incorrect.';
-            return;
-          }
-
-          let nextAuth;
-          if (newUser) {
-            nextAuth = await createAdminAuthRecord(newUser, newPw);
-          } else {
-            // Preserve existing username hash by keeping the same salt & re-hashing password with new salt only if username provided,
-            // otherwise derive new password hash with existing salt so current username continues to match without ever storing it.
-            const newPassHash = await pbkdf2Hex(newPw, auth.salt, auth.iterations || 100000);
-            nextAuth = {
-              usernameHash: auth.usernameHash,
-              salt: auth.salt,
-              iterations: auth.iterations || 100000,
-              passwordHash: newPassHash
-            };
-          }
-
-          Store.update((d) => {
-            d.settings.adminAuth = nextAuth;
-          }, 'admin');
-
-          changePwForm.reset();
-          feedback.classList.add('success');
-          feedback.textContent = newUser
-            ? 'Username & password updated!'
-            : 'Password updated successfully!';
-          showToast('Admin credentials updated');
-        } catch {
-          feedback.classList.add('error');
-          feedback.textContent = 'Could not update credentials in this browser context.';
-        } finally {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Update Credentials';
-        }
+    const signOutBtn = document.getElementById('adminSignOutBtn');
+    if (signOutBtn) {
+      signOutBtn.addEventListener('click', async () => {
+        if (window.FirebasePortfolio) await window.FirebasePortfolio.signOutAdmin();
+        showToast('Signed out');
+        renderAdmin();
       });
     }
 
@@ -1512,23 +1378,40 @@
     document.getElementById('adminCloseBtn').addEventListener('click', close);
     document.getElementById('adminExpandBtn').addEventListener('click', toggleExpand);
     document.getElementById('adminOverlay').addEventListener('click', close);
-    document.getElementById('adminLockBtn').addEventListener('click', () => {
-      if (!Store.get().settings.adminLockEnabled) {
-        Store.update((d) => {
-          d.settings.adminLockEnabled = true;
-        }, 'admin');
+    document.getElementById('adminLockBtn').addEventListener('click', async () => {
+      if (window.FirebasePortfolio && getAuthState().isAdmin) {
+        await window.FirebasePortfolio.signOutAdmin();
+        showToast('Signed out & locked Admin Studio');
       }
-      setUnlocked(false);
       renderAdmin();
-      showToast('Admin Studio locked');
     });
 
-    // Re-render inbox badge / view if contact form submits while admin is open
+    // Re-render inbox when live Firestore messages update
     Store.subscribe((_state, source) => {
-      if (isOpen && source === 'contact') {
+      if (isOpen && source === 'cloud-messages') {
         renderAdmin();
       }
     });
+
+    // Subscribe to Firebase Auth / Sync state updates once module loads
+    let prevIsAdmin = false;
+    const hookFirebase = () => {
+      if (window.FirebasePortfolio && window.FirebasePortfolio.subscribe) {
+        prevIsAdmin = getAuthState().isAdmin;
+        window.FirebasePortfolio.subscribe((st) => {
+          const nextIsAdmin = Boolean(st && st.isAdmin);
+          const authChanged = nextIsAdmin !== prevIsAdmin;
+          prevIsAdmin = nextIsAdmin;
+          if (isOpen) {
+            updateStatusPill();
+            if (authChanged) renderAdmin();
+          }
+        });
+      } else {
+        window.setTimeout(hookFirebase, 120);
+      }
+    };
+    hookFirebase();
   });
 
   window.PortfolioAdmin = {

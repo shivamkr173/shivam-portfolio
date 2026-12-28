@@ -2505,3 +2505,76 @@ html {
 .pw-feedback.success {
   color: var(--ok);
 }
+
+/* ==========================================================================
+   Firebase Google Sign-In & Cloud Sync Status Styles
+   ========================================================================== */
+.google-signin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 280px;
+  padding: 12px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background-color: var(--ink);
+  color: var(--bg);
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: transform var(--t-fast), background-color var(--t-fast), color var(--t-fast);
+}
+
+.google-signin-btn:hover {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.admin-status.is-saving {
+  color: var(--accent-text);
+}
+
+.admin-status.is-error {
+  color: var(--danger);
+}
+
+.admin-status.is-locked {
+  color: var(--ink-muted);
+}
+
+.cloud-account-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background-color: var(--bg-elevated);
+}
+
+.cloud-account-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cloud-account-email {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cloud-account-role {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ok);
+}

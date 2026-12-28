@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "PortfolioDocument": {
+      "title": "Public Portfolio Document",
+      "description": "Single public document (/portfolio/main) storing Shivam Kumar's editable portfolio settings, profile, projects, experience, education, competitive programming, and skills. Never stores auth credentials or inbox messages.",
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "object",
+          "description": "Strict allowlist: theme ('dark'|'light'), accent ('copper'|'sage'|'cobalt'|'crimson'), cursorEffects (bool), resumePdfUrl (string <= 2048), sectionVisibility (map <= 10)."
+        },
+        "profile": {
+          "type": "object",
+          "description": "Hero copy, summary, studio portrait, contact details, social links, and highlight metrics (<= 24 keys)."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Ordered list of shipped projects with screenshots, tech tags, highlights, GitHub URL, and demo URL (<= 50 items)."
+        },
+        "experience": {
+          "type": "array",
+          "description": "Ordered list of internships and certified trainings with certificate links (<= 50 items)."
+        },
+        "education": {
+          "type": "array",
+          "description": "Ordered list of academic qualifications and coursework (<= 20 items)."
+        },
+        "competitiveProgramming": {
+          "type": "object",
+          "description": "Naukri Code360 profile, solved count, specialist badges, and achiever badges (<= 15 keys)."
+        },
+        "skills": {
+          "type": "array",
+          "description": "Ordered list of technical skill categories and skill items (<= 30 items)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore Timestamp set via serverTimestamp() (must equal request.time on write)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the verified portfolio owner (must equal request.auth.uid)."
+        }
+      },
+      "required": ["settings", "profile", "projects", "experience", "education", "competitiveProgramming", "skills", "updatedAt", "updatedBy"]
+    },
+    "ContactMessage": {
+      "title": "Contact Inbox Message",
+      "description": "Write-only dropbox message submitted by a visitor through the portfolio Contact form; readable and manageable only by the verified portfolio owner.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Sender full name (trimmed non-empty).",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Valid sender email address.",
+          "maxLength": 254
+        },
+        "subject": {
+          "type": "string",
+          "description": "Message subject line (trimmed non-empty).",
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "description": "Message text body (trimmed non-empty).",
+          "maxLength": 5000
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Read status flag managed by the portfolio owner (must be false on create; only mutable field on update)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore Timestamp set via serverTimestamp() (must equal request.time on create, immutable)."
+        }
+      },
+      "required": ["name", "email", "subject", "body", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/portfolio/{docId}": {
+      "schema": "PortfolioDocument",
+      "description": "Public portfolio content document (only docId == 'main' is readable publicly and writable exclusively by the verified admin owner)."
+    },
+    "/messages/{messageId}": {
+      "schema": "ContactMessage",
+      "description": "Portfolio contact form inbox. Public visitors may only create validated unread messages (messageId <= 128); only the verified admin owner can read, list, update read status, or delete messages."
+    }
+  }
+}

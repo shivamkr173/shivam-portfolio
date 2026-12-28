@@ -15,14 +15,14 @@ A responsive, editorial software engineering portfolio built with **HTML, Vanill
   - **Contact** section with one-click copy email/phone and a live form connected straight to the Admin Inbox
   - **Downloadable Resume PDF** bundled at `./assets/Shivam_Kumar_Resume_2026.pdf`
 
-- **Live Side Admin Panel (`admin.js`)**
+- **Live Side Admin Panel (`admin.js`, `firebase-client.js`)**
   - Slide-out right-side drawer (docks beside the portfolio on wide screens, expandable to wide studio mode) — shortcut: `Ctrl + Shift + A`
-  - Private Username + Password sign-in gate using salted **PBKDF2-SHA256** hashes (no plaintext credentials shown or stored in the UI; password can be changed anytime inside **Settings**)
+  - Secured with **Firebase Auth (Google Sign-In)** — only the verified owner Google account can unlock Admin Studio, edit content, or read Inbox messages (enforced server-side by `firestore.rules`)
+  - **Firestore Enterprise (`shivam-portfolio-db`)**: edits auto-sync across all devices on `/portfolio/main`, and visitor Contact form submissions stream live into the owner-only `/messages` Inbox
   - **Overview**: Live metrics + complete **Link Directory** listing every resume and project URL
-  - **Profile**: Live edit hero copy, summary, image (URL, preset, or local upload), contact details, socials, and metrics
-  - **Projects / Experience / DSA & Edu / Skills**: Full Add, Edit, Reorder (↑/↓), and Delete with live instant sync
-  - **Inbox**: View, Mark Read/Unread, Reply via email, and Delete contact form messages
-  - **Settings & Backup**: Theme/Accent switchers, section visibility toggles, Export JSON, Import JSON, Copy `data.js`, and Reset to Resume Defaults
+  - **Profile / Projects / Experience / DSA & Edu / Skills**: Full Add, Edit, Reorder (↑/↓), and Delete with live instant preview & cloud sync
+  - **Inbox**: Realtime Firestore messages — Mark Read/Unread, Reply via email, Delete, Clear Read
+  - **Settings & Backup**: Theme/Accent switchers, Cursor Animations toggle, section visibility toggles, **Save to Cloud Now**, **Sign Out**, Export/Import JSON, Copy `data.js`, and Reset to Resume Defaults
 
 ## Run Locally
 
@@ -31,13 +31,9 @@ cd shivam-portfolio
 python3 -m http.server 4173
 ```
 
-Then open `http://localhost:4173`.
+Open `http://localhost:4173` (use `localhost`, not `127.0.0.1`, for Firebase Google Sign-In).
 
-## Making Admin Edits Permanent
+## Cloud Sync & Deployment
 
-Edits made inside the Side Admin Panel auto-save to `localStorage` in your browser. To make edits permanent for all visitors before pushing to GitHub/Vercel/Netlify:
-
-1. Open **Admin Panel → Settings → Copy `data.js`**
-2. Paste into `data.js` and commit/deploy.
-
-> **Security Note:** The Admin Panel PIN lock is a client-side gate for local/static hosting. For multi-device persistence and real server-side admin authentication, connect a backend such as Firebase Auth + Firestore.
+Push to `main` to auto-deploy on both **Render** (`render.yaml` Blueprint) and **GitHub Pages**.
+All edits made in Admin Studio persist directly in **Firestore** for every visitor on every device. Use **Admin Studio → Settings → Copy `data.js`** anytime if you also want your default static fallback file updated in Git.

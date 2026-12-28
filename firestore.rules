@@ -1,0 +1,144 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection /portfolio (docId: 'main')
+//     - settings: map (required; strict allowlist: theme, accent, cursorEffects, resumePdfUrl, sectionVisibility; no secrets/auth)
+//     - profile: map (required, <= 20 keys)
+//     - projects: list (required, <= 50 items)
+//     - experience: list (required, <= 50 items)
+//     - education: list (required, <= 20 items)
+//     - competitiveProgramming: map (required, <= 15 keys)
+//     - skills: list (required, <= 30 items)
+//     - updatedAt: timestamp (required, == request.time on write)
+//     - updatedBy: string (required, == request.auth.uid on write)
+//
+//   Collection /messages (auto-ID, length <= 128)
+//     - name: string (required, trimmed 1..120 chars)
+//     - email: string (required, valid email, <= 254 chars)
+//     - subject: string (required, trimmed 1..200 chars)
+//     - body: string (required, trimmed 1..5000 chars)
+//     - read: bool (required, must be false on create)
+//     - createdAt: timestamp (required, == request.time on create, immutable)
+//
+// Access Matrix:
+//   /portfolio/main
+//     - get: public (explicitly requested public portfolio site)
+//     - list: denied
+//     - create, update, delete: verified admin owner only (isAdmin())
+//   /messages/{messageId}
+//     - get, list: verified admin owner only (isAdmin())
+//     - create: public validated dropbox (read == false, createdAt == request.time, valid schema/sizes, messageId <= 128)
+//     - update: verified admin owner only (only mutable field: read)
+//     - delete: verified admin owner only (isAdmin())
+//   All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') == 'sk9934155716@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 254
+        && email.matches('^[a-zA-Z0-9._%+-]+@([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?[.])+[a-zA-Z]{2,}$');
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidSettings(s) {
+      return s is map
+        && s.keys().hasAll(['theme', 'accent', 'cursorEffects', 'resumePdfUrl', 'sectionVisibility'])
+        && s.keys().hasOnly(['theme', 'accent', 'cursorEffects', 'resumePdfUrl', 'sectionVisibility'])
+        && (s.theme == 'dark' || s.theme == 'light')
+        && (s.accent == 'copper' || s.accent == 'sage' || s.accent == 'cobalt' || s.accent == 'crimson')
+        && s.cursorEffects is bool
+        && s.resumePdfUrl is string
+        && s.resumePdfUrl.size() <= 2048
+        && s.sectionVisibility is map
+        && s.sectionVisibility.size() <= 10;
+    }
+
+    function isValidPortfolioDoc(data) {
+      return data.keys().hasAll([
+          'settings', 'profile', 'projects', 'experience',
+          'education', 'competitiveProgramming', 'skills',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'settings', 'profile', 'projects', 'experience',
+          'education', 'competitiveProgramming', 'skills',
+          'updatedAt', 'updatedBy'
+        ])
+        && isValidSettings(data.settings)
+        && data.profile is map
+        && data.profile.size() <= 24
+        && data.projects is list
+        && data.projects.size() <= 50
+        && data.experience is list
+        && data.experience.size() <= 50
+        && data.education is list
+        && data.education.size() <= 20
+        && data.competitiveProgramming is map
+        && data.competitiveProgramming.size() <= 15
+        && data.skills is list
+        && data.skills.size() <= 30
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidMessageFields(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'body', 'read', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'subject', 'body', 'read', 'createdAt'])
+        && data.name is string
+        && data.name.trim().size() >= 1
+        && data.name.size() <= 120
+        && isValidEmail(data.email)
+        && data.subject is string
+        && data.subject.trim().size() >= 1
+        && data.subject.size() <= 200
+        && data.body is string
+        && data.body.trim().size() >= 1
+        && data.body.size() <= 5000
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    match /portfolio/{docId} {
+      allow get: if docId == 'main';
+      allow list: if false;
+      allow create, update: if docId == 'main'
+        && isAdmin()
+        && isValidPortfolioDoc(request.resource.data);
+      allow delete: if docId == 'main' && isAdmin();
+    }
+
+    match /messages/{messageId} {
+      allow get, list: if isAdmin();
+      allow create: if messageId.size() <= 128
+        && isValidMessageFields(request.resource.data)
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidMessageFields(request.resource.data)
+        && areImmutableFieldsUnchanged(['name', 'email', 'subject', 'body', 'createdAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
