@@ -110,9 +110,8 @@ window.DEFAULT_PORTFOLIO_DATA = {
       github: 'https://github.com/shivamkr173/Real-Time-Chat',
       demo: 'https://prodigy-track-code-4-nzxf.vercel.app/',
       highlights: [
-        'Built a real-time chat app with a React frontend and a Node.js WebSocket backend, deployed on Vercel and Render.',
-        'Implemented zero-signup chat rooms with live online user lists, join/leave events, and typing indicators.',
-        'Added file sharing, voice notes, and peer-to-peer WebRTC voice/video call signaling.'
+        'Built a zero-signup, room-based chat app with a React frontend and a Node.js WebSocket backend, deployed on Vercel and Render.',
+        'Added live user lists, typing indicators, file sharing, voice notes and WebRTC voice/video calls.'
       ]
     }
   ],
