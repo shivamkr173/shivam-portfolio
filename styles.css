@@ -2578,3 +2578,6 @@ html {
   letter-spacing: 0.08em;
   color: var(--ok);
 }
+
+/* Hide admin buttons from public visitors; open Admin Studio with Ctrl+Shift+A */
+#adminToggleBtn, #heroOpenAdminBtn, #footerAdminBtn { display: none !important; }

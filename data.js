@@ -1,10 +1,10 @@
 /**
- * Canonical default portfolio data extracted verbatim from
- * Shivam_Kumar__Software_Engineer_2026_.pdf (including every PDF hyperlink),
- * updated with Shivam Kumar's real studio portrait and project screenshots.
+ * Canonical default portfolio data for Shivam Kumar.
+ * Aligned strictly with verified code repositories, clean screenshots,
+ * and read-only certificate links.
  */
 
-window.PORTFOLIO_STORAGE_KEY = 'shivam_portfolio_cms_v4';
+window.PORTFOLIO_STORAGE_KEY = 'shivam_portfolio_cms_v5';
 
 window.DEFAULT_PORTFOLIO_DATA = {
   settings: {
@@ -48,8 +48,8 @@ window.DEFAULT_PORTFOLIO_DATA = {
     stats: [
       { value: '142+', label: 'DSA Problems Solved' },
       { value: '14', label: 'Code360 Badges' },
-      { value: '88%', label: 'Internshala Score' },
-      { value: '3', label: 'Verified Certificates' }
+      { value: '2', label: 'Internships' },
+      { value: '2', label: 'Live Apps' }
     ]
   },
   projects: [
@@ -76,11 +76,6 @@ window.DEFAULT_PORTFOLIO_DATA = {
           src: './assets/arc_sessions.png',
           caption: 'Security Panel — Active Session Tracking & Login Activity Log',
           fit: 'cover'
-        },
-        {
-          src: './assets/arc_checkout.png',
-          caption: 'Checkout Flow — Bag Summary & Saved Delivery Address Selection',
-          fit: 'cover'
         }
       ],
       summary:
@@ -97,65 +92,27 @@ window.DEFAULT_PORTFOLIO_DATA = {
     {
       id: 'proj-krcc-chat',
       title: 'KRCC Chat',
-      subtitle: 'Real-Time Chat & Calling App',
+      subtitle: 'Real-Time Room Chat & WebRTC Calling App',
       year: '2025',
       category: 'Real-Time',
       featured: true,
-      image: './assets/krcc_chat_room.png',
+      image: './assets/project_krcc_chat.jpg',
       gallery: [
         {
-          src: './assets/krcc_chat_room.png',
-          caption: 'Live WebSocket Room — Real-time Messaging & Online Presence',
+          src: './assets/project_krcc_chat.jpg',
+          caption: 'Real-Time Room Messaging, Typing Indicators & WebRTC Calls',
           fit: 'cover'
-        },
-        {
-          src: './assets/krcc_lobby.png',
-          caption: 'Room Lobby — Zero-Signup Instant Join (#general, #dev-talk, #design)',
-          fit: 'contain'
-        },
-        {
-          src: './assets/krcc_video_call.png',
-          caption: 'WebRTC Voice & Video Call — Live Timer, PiP Preview & Controls',
-          fit: 'cover'
-        },
-        {
-          src: './assets/krcc_mobile.png',
-          caption: 'Responsive Mobile Layout — Verified down to 320px Viewport',
-          fit: 'contain'
         }
       ],
       summary:
-        'Real-time messaging, direct messages, friends system, and WebRTC voice/video calling powered by a React frontend and Node.js WebSocket backend on Vercel & Render.',
+        'Zero-signup room-based chat app with a React frontend and Node.js WebSocket backend (Vercel & Render), supporting live typing indicators, file sharing, voice notes, and WebRTC calls.',
       tech: ['React', 'Node.js', 'WebSocket', 'WebRTC'],
       github: 'https://github.com/shivamkr173/Real-Time-Chat',
       demo: 'https://prodigy-track-code-4-nzxf.vercel.app/',
       highlights: [
         'Built a real-time chat app with a React frontend and a Node.js WebSocket backend, deployed on Vercel and Render.',
-        'Implemented voice and video calls using WebRTC, along with direct messages and a friends system.'
-      ]
-    },
-    {
-      id: 'proj-auth-system',
-      title: 'Secure User Authentication System',
-      subtitle: 'Backend Authentication Framework',
-      year: '2025',
-      category: 'Backend',
-      featured: false,
-      image: './assets/project_session_guard.jpg',
-      gallery: [
-        {
-          src: './assets/project_session_guard.jpg',
-          caption: 'Layered Backend Authentication, Session State & Route Guards',
-          fit: 'cover'
-        }
-      ],
-      summary:
-        'Security-first backend authentication framework featuring session-based state management, route guards, and strict input sanitization to prevent unauthorized access.',
-      tech: ['JavaScript', 'Node.js'],
-      github: 'https://github.com/shivamkr173/PRODIGY_TrackCode_1.git',
-      demo: '',
-      highlights: [
-        'Built a backend authentication framework implementing session-based state management, route guards, and input sanitization to prevent unauthorized access.'
+        'Implemented zero-signup chat rooms with live online user lists, join/leave events, and typing indicators.',
+        'Added file sharing, voice notes, and peer-to-peer WebRTC voice/video call signaling.'
       ]
     }
   ],
@@ -168,7 +125,7 @@ window.DEFAULT_PORTFOLIO_DATA = {
       location: 'Remote',
       type: 'Internship',
       certificateUrl:
-        'https://docs.google.com/document/d/14tadoSmvLefvBJjGj2EkGMdkpeDptp5OJz9y6Ill3lU/edit?usp=sharing',
+        'https://docs.google.com/document/d/14tadoSmvLefvBJjGj2EkGMdkpeDptp5OJz9y6Ill3lU/preview',
       tech: ['HTML', 'CSS', 'JavaScript', 'Node.js', 'Express', 'MongoDB'],
       highlights: [
         'Built and deployed ArcMarket (e-commerce) as internship work.',
@@ -186,7 +143,7 @@ window.DEFAULT_PORTFOLIO_DATA = {
         'https://drive.google.com/file/d/1bJhhiGKA6Q75FvhSoxSnvgDhM8I9Kiir/view?usp=sharing',
       tech: ['HTML', 'CSS', 'JavaScript'],
       highlights: [
-        'Built and deployed KRCC Chat (real-time chat) as internship work.',
+        'Built and deployed KRCC Chat (real-time room chat & WebRTC calls) as internship work.',
         'Implemented efficient DOM manipulation techniques to build functional, interactive UI features for internal landing pages.'
       ]
     },
@@ -269,15 +226,5 @@ window.DEFAULT_PORTFOLIO_DATA = {
       items: ['Data Structures & Algorithms (DSA)', 'OOP', 'Operating Systems', 'DBMS']
     }
   ],
-  messages: [
-    {
-      id: 'msg-welcome',
-      name: 'Portfolio System',
-      email: 'sk9934155716@gmail.com',
-      subject: 'Welcome to your Side Admin Panel',
-      body: 'Every message submitted via the Contact form appears here in real time. You can edit any project, certificate link, skill, or profile detail side-by-side and export your updated data anytime.',
-      createdAt: '2026-12-28T05:30:00.000Z',
-      read: false
-    }
-  ]
+  messages: []
 };

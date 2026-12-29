@@ -857,7 +857,7 @@
           <h2 class="section-title" id="experienceHeading" style="margin-top:10px;">Hands-on Engineering</h2>
         </div>
         <p class="section-subtitle">
-          Internships and certified full-stack training with direct links to every verified certificate from the resume.
+          Internships and certified full-stack training with direct links to each verified certificate.
         </p>
       </div>
       <div class="timeline">${html}</div>
@@ -915,7 +915,7 @@
           <span class="eyebrow">Competitive Programming</span>
           <h2 class="section-title" id="dsaHeading" style="margin-top:10px;">Problem Solving &amp; DSA</h2>
         </div>
-        <p class="section-subtitle">Consistent algorithmic practice spanning arrays, graphs, searching, hashing, and dynamic patterns.</p>
+        <p class="section-subtitle">Consistent algorithmic practice across arrays, binary search, hashing, two pointers, linked lists, matrices, and sorting.</p>
       </div>
 
       <div class="dsa-layout">

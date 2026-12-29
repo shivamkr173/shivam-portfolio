@@ -33,9 +33,8 @@
     { label: 'Hero Desk', value: './assets/hero_workspace.jpg' },
     { label: 'Arc Dashboard', value: './assets/arc_dashboard.png' },
     { label: 'Arc Login', value: './assets/arc_login.png' },
-    { label: 'KRCC Chat', value: './assets/krcc_chat_room.png' },
-    { label: 'KRCC Call', value: './assets/krcc_video_call.png' },
-    { label: 'Session Guard', value: './assets/project_session_guard.jpg' }
+    { label: 'Arc Sessions', value: './assets/arc_sessions.png' },
+    { label: 'KRCC Cover', value: './assets/project_krcc_chat.jpg' }
   ];
 
   const GOOGLE_ICON =
@@ -827,7 +826,7 @@
   }
 
   async function copyDataJs() {
-    const key = window.PORTFOLIO_STORAGE_KEY || 'shivam_portfolio_cms_v4';
+    const key = window.PORTFOLIO_STORAGE_KEY || 'shivam_portfolio_cms_v5';
     const data = Store.deepClone(Store.get());
     data.messages = [];
     const content = `window.PORTFOLIO_STORAGE_KEY = '${key}';\n\nwindow.DEFAULT_PORTFOLIO_DATA = ${JSON.stringify(
