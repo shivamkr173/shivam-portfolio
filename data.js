@@ -41,7 +41,7 @@ window.DEFAULT_PORTFOLIO_DATA = {
     heroCaption: 'Shivam Kumar · B.Tech CSE (Final Year)',
     socials: {
       linkedin:
-        'https://www.linkedin.com/in/shivam-kumar-8b2994220?utm_source=share_via&utm_content=profile&utm_medium=member_android',
+        'https://www.linkedin.com/in/shivamkr173/',
       github: 'https://github.com/shivamkr173',
       code360: 'https://www.naukri.com/code360/profile/shivamkum'
     },
